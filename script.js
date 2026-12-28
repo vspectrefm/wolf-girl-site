@@ -24,8 +24,9 @@ const CAST = [
 ["hazel","Hazel","Woodland Residents","Wolpertinger-kin","Small, bold and out to prove something.","Rabbit ears, antlers, feathered wings and a personality much bigger than she is."]
 ];
 
-document.getElementById("cards").innerHTML = CAST.map(([id, name, group, role, bio, more]) => `
+document.getElementById("cards").innerHTML = CAST.map(([id, name, group, role, bio, more], index) => `
 <article class="card" data-group="${group}">
+<span class="card-file" aria-hidden="true">Dossier ${String(index + 1).padStart(2, "0")}</span>
 <img loading="lazy" width="960" height="540" src="assets/cast/${id}-idle.webp" alt="${name} in an idle scene">
 <h3>${name}</h3><p class="role">${role}</p><p>${bio}</p>
 <details><summary>Open ${name}’s dossier</summary><p>${more}</p>
@@ -40,3 +41,65 @@ buttons.forEach(button => button.addEventListener("click", () => {
     card.hidden = filter !== "All" && card.dataset.group !== filter;
   });
 }));
+
+// Responsive masthead: the links remain available if JavaScript is unavailable.
+document.documentElement.classList.add("js");
+const menuToggle = document.querySelector(".menu-toggle");
+const navLinks = document.getElementById("nav-links");
+const mobileNav = window.matchMedia("(max-width: 53rem)");
+function setMenu(open, restoreFocus = false) {
+  menuToggle.setAttribute("aria-expanded", String(open));
+  navLinks.classList.toggle("is-open", open);
+  if (restoreFocus && mobileNav.matches) menuToggle.focus();
+}
+menuToggle.addEventListener("click", () => {
+  setMenu(menuToggle.getAttribute("aria-expanded") !== "true");
+});
+navLinks.querySelectorAll("a").forEach(link => link.addEventListener("click", () => setMenu(false)));
+document.querySelector(".nav-brand").addEventListener("click", () => setMenu(false));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && menuToggle.getAttribute("aria-expanded") === "true") {
+    setMenu(false, true);
+  }
+});
+document.addEventListener("click", event => {
+  if (!event.target.closest(".site-header") && menuToggle.getAttribute("aria-expanded") === "true") setMenu(false);
+});
+mobileNav.addEventListener("change", () => setMenu(false));
+
+// Follow location in the directory and animate content in as it comes into view.
+// No content is hidden before animation; the page remains readable without scripts.
+const sectionLinks = Array.from(navLinks.querySelectorAll("a"));
+const sections = sectionLinks.map(link => document.querySelector(link.getAttribute("href")));
+let pendingScroll = false;
+function updateLocation() {
+  const threshold = document.querySelector(".site-header").getBoundingClientRect().height + 36;
+  let active = -1;
+  sections.forEach((section, i) => {
+    if (section.getBoundingClientRect().top <= threshold) active = i;
+  });
+  sectionLinks.forEach((link, i) => {
+    if (i === active) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  });
+  pendingScroll = false;
+}
+window.addEventListener("scroll", () => {
+  if (!pendingScroll) {
+    pendingScroll = true;
+    requestAnimationFrame(updateLocation);
+  }
+}, {passive: true});
+window.addEventListener("resize", updateLocation);
+updateLocation();
+if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const reveal = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("reveal-in");
+        reveal.unobserve(entry.target);
+      }
+    });
+  }, {threshold: .05});
+  document.querySelectorAll("section > .wrap, .card").forEach(element => reveal.observe(element));
+}
